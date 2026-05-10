@@ -1,0 +1,1387 @@
+<template>
+  <section class="map-shell">
+    <div class="map-toolbar">
+      <div class="map-title">{{ t('map.title') }}</div>
+      <div class="map-toolbar-meta">
+        <span>{{ t('map.activeLayer') }}: {{ activeLayerLabel }}</span>
+        <span v-if="store.visibleRunId">{{ t('map.run') }}: {{ shortVisibleRunId }}</span>
+        <span v-if="store.showSatelliteBrowse && satelliteMetaLabel">{{ satelliteMetaLabel }}</span>
+        <span v-if="store.activeRunId && store.activeRunId !== store.visibleRunId" class="map-run-pending">
+          {{ t('map.pendingRun') }}
+        </span>
+      </div>
+      <button
+        class="toolbar-toggle-btn"
+        :class="{ active: store.showFieldBoundaries }"
+        :title="store.showFieldBoundaries ? t('map.hideBoundaries') : t('map.showBoundaries')"
+        @click="store.showFieldBoundaries = !store.showFieldBoundaries"
+      >
+        {{ store.showFieldBoundaries ? t('map.hideBoundaries') : t('map.showBoundaries') }}
+      </button>
+    </div>
+    <div ref="mapContainer" class="map-container"></div>
+    <canvas ref="windCanvas" class="wind-canvas"></canvas>
+    <div v-if="store.gridLayerStatus === 'loading'" class="map-overlay-status">
+      {{ t('map.loadingLayer') }}
+    </div>
+    <div v-if="store.satelliteLoadStatus === 'loading'" class="map-overlay-status map-overlay-secondary">
+      {{ t('map.loadingSatellite') }}
+    </div>
+    <div v-else-if="store.showSatelliteBrowse && store.satelliteLoadStatus === 'error'" class="map-overlay-status map-overlay-error">
+      {{ t('map.satelliteError') }}
+    </div>
+    <div v-else-if="store.showSatelliteBrowse && store.satelliteLoadStatus === 'no_data'" class="map-overlay-status map-overlay-warn">
+      {{ t('map.satelliteNoData') }}
+    </div>
+    <div v-else-if="store.gridLayerStatus === 'no_data'" class="map-overlay-status map-overlay-warn">
+      {{ t('map.noLayerData') }}
+    </div>
+    <div v-else-if="store.gridLayerStatus === 'error'" class="map-overlay-status map-overlay-error">
+      {{ t('map.layerError') }}
+    </div>
+    <div v-else-if="windRenderState === 'speed_only'" class="map-overlay-status map-overlay-warn">
+      {{ t('map.windFallback') }}
+    </div>
+    <section v-if="store.expertMode" class="map-debug-panel">
+      <div class="map-debug-title">{{ t('map.segmentationDebugTitle') }}</div>
+      <div class="map-debug-controls">
+        <label>
+          <span>{{ t('map.debugRun') }}</span>
+          <select v-model="store.selectedDebugRunId">
+            <option value="">{{ t('map.noDebugRuns') }}</option>
+            <option v-for="run in debugRunOptions" :key="run.id" :value="run.id">
+              {{ run.label }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>{{ t('map.debugTile') }}</span>
+          <select v-model="store.selectedDebugTileId" :disabled="!debugTileOptions.length">
+            <option value="">{{ t('map.noDebugTiles') }}</option>
+            <option v-for="tile in debugTileOptions" :key="tile.id" :value="tile.id">
+              {{ tile.label }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>{{ t('map.debugLayer') }}</span>
+          <select v-model="store.selectedDebugLayerId" :disabled="!debugLayerOptions.length">
+            <option value="">{{ t('map.noDebugLayers') }}</option>
+            <option v-for="layer in debugLayerOptions" :key="layer.id" :value="layer.id">
+              {{ layer.label }}
+            </option>
+          </select>
+        </label>
+      </div>
+      <div class="map-debug-actions">
+        <button class="toolbar-toggle-btn" :disabled="!store.selectedDebugRunId || store.isLoadingDebugTiles" @click="refreshDebugTiles">
+          {{ t('map.refreshDebug') }}
+        </button>
+        <label class="map-debug-toggle">
+          <input v-model="store.debugOverlayEnabled" type="checkbox" :disabled="!store.selectedDebugTileId || !store.selectedDebugLayerId" />
+          <span>{{ t('map.debugOverlay') }}</span>
+        </label>
+      </div>
+      <label class="map-debug-slider">
+        <span>{{ t('map.debugOpacity') }}: {{ Math.round(store.debugOverlayOpacity * 100) }}%</span>
+        <input v-model.number="store.debugOverlayOpacity" type="range" min="0.15" max="0.95" step="0.05" />
+      </label>
+      <div v-if="selectedDebugRuntimeMeta" class="map-debug-meta">
+        <div>{{ t('map.debugWatershed') }}: {{ debugWatershedLabel }}</div>
+        <div>{{ t('map.debugComponents') }}: {{ debugComponentSummary }}</div>
+        <div>{{ t('map.debugSplitScores') }}: p50={{ debugSplitP50 }} · p90={{ debugSplitP90 }}</div>
+      </div>
+      <div v-else class="map-debug-empty">
+        {{ t('map.noDebugLayers') }}
+      </div>
+    </section>
+  </section>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useMapStore } from '../store/map'
+import axios, { API_BASE } from '../services/api'
+import { locale, t } from '../utils/i18n'
+import Map from 'ol/Map'
+import View from 'ol/View'
+import TileLayer from 'ol/layer/Tile'
+import ImageLayer from 'ol/layer/Image'
+import VectorLayer from 'ol/layer/Vector'
+import ImageStatic from 'ol/source/ImageStatic'
+import VectorSource from 'ol/source/Vector'
+import OSM from 'ol/source/OSM'
+import GeoJSON from 'ol/format/GeoJSON'
+import Overlay from 'ol/Overlay'
+import { Draw } from 'ol/interaction'
+import Point from 'ol/geom/Point'
+import { fromLonLat, toLonLat, transformExtent } from 'ol/proj'
+import { Circle as CircleStyle, Fill, Stroke, Style } from 'ol/style'
+import {
+  SPECTRAL_LAYERS,
+  fieldHoverStyle,
+  drawStyle,
+  buildGridLayerStyle,
+  resolveFieldStyle,
+  resolveZoneStyle
+} from '../utils/mapStyles'
+import { valueToColor } from '../utils/gradients'
+import {
+  formatReasonText,
+  getDetectionPresetMeta,
+  getLayerMeta,
+  getQualityBandLabel,
+  getTaskStageLabel,
+} from '../utils/presentation'
+
+const mapContainer = ref(null)
+const windCanvas = ref(null)
+const store = useMapStore()
+const windRenderState = ref('off')
+
+let map = null
+let fieldsLayer = null
+let fieldsSource = null
+let managementZonesLayer = null
+let managementZonesSource = null
+let gridSource = null
+let satelliteLayer = null
+let debugOverlayLayer = null
+let drawLayer = null
+let drawSource = null
+let drawInteraction = null
+let suppressFieldFit = false
+let resizeHandler = null
+let gridLayers = []
+let gridRequestController = null
+let satelliteLoadToken = 0
+
+
+
+function clamp01(value) {
+  return Math.max(0, Math.min(1, value))
+}
+
+function formatTooltipNumber(value, formatter) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+    return '—'
+  }
+  return formatter(Number(value))
+}
+
+function appendTooltipRow(container, label, value) {
+  const row = document.createElement('div')
+  row.textContent = `${label}: ${value}`
+  container.appendChild(row)
+}
+
+function renderFieldTooltipContent(container, props) {
+  const content = document.createDocumentFragment()
+  const title = document.createElement('div')
+  title.className = 'tooltip-title'
+  title.textContent = t('tooltip.field')
+  content.appendChild(title)
+
+  appendTooltipRow(
+    content,
+    t('tooltip.area'),
+    formatTooltipNumber(props.area_m2, (value) => `${(value / 10000).toFixed(2)} га`)
+  )
+  appendTooltipRow(
+    content,
+    t('tooltip.perimeter'),
+    formatTooltipNumber(props.perimeter_m, (value) => `${Math.round(value)} м`)
+  )
+  appendTooltipRow(
+    content,
+    t('tooltip.quality'),
+    formatTooltipNumber(props.quality_score, (value) => value.toFixed(2))
+  )
+  appendTooltipRow(
+    content,
+    t('field.geometryConfidence'),
+    formatTooltipNumber(props.geometry_confidence, (value) => `${Math.round(value * 100)}%`)
+  )
+  appendTooltipRow(
+    content,
+    t('field.ttaConsensus'),
+    formatTooltipNumber(props.tta_consensus, (value) => `${Math.round(value * 100)}%`)
+  )
+  appendTooltipRow(
+    content,
+    t('field.boundaryUncertainty'),
+    formatTooltipNumber(props.boundary_uncertainty, (value) => `${Math.round(value * 100)}%`)
+  )
+  appendTooltipRow(
+    content,
+    t('tooltip.qualityBand'),
+    getQualityBandLabel(props.quality_label || props.quality_band || 'unknown'),
+  )
+  appendTooltipRow(
+    content,
+    t('tooltip.qualityReason'),
+    formatReasonText(props.quality_reason_code, props.quality_reason, props.quality_reason_params),
+  )
+  appendTooltipRow(
+    content,
+    t('tooltip.operationalTier'),
+    props.operational_tier ? t(`field.operationalTier.${props.operational_tier}`) : '—'
+  )
+  appendTooltipRow(
+    content,
+    t('tooltip.reviewNeeded'),
+    props.review_required ? t('field.yes') : t('field.no')
+  )
+  appendTooltipRow(
+    content,
+    t('field.source'),
+    getSourceLabel(props.source || 'autodetect'),
+  )
+
+  container.replaceChildren(content)
+}
+
+function renderManagementZoneTooltipContent(container, props) {
+  const content = document.createDocumentFragment()
+  const title = document.createElement('div')
+  title.className = 'tooltip-title'
+  title.textContent = props.zone_label || t('field.managementZones')
+  content.appendChild(title)
+  appendTooltipRow(content, t('field.zoneScore'), formatTooltipNumber(props.zone_score, (value) => value.toFixed(3)))
+  appendTooltipRow(
+    content,
+    t('field.zoneArea'),
+    formatTooltipNumber(props.area_m2, (value) => `${(value / 10000).toFixed(2)} га`),
+  )
+  appendTooltipRow(
+    content,
+    t('field.zoneYield'),
+    props.predicted_yield_kg_ha === null || props.predicted_yield_kg_ha === undefined
+      ? (
+        props.yield_potential_kg_ha === null || props.yield_potential_kg_ha === undefined
+          ? t('field.yieldPotential')
+          : `${Number(props.yield_potential_kg_ha).toFixed(0)} кг/га`
+      )
+      : `${Number(props.predicted_yield_kg_ha).toFixed(0)} кг/га`,
+  )
+  appendTooltipRow(
+    content,
+    t('field.confidence'),
+    formatTooltipNumber(props.confidence, (value) => `${Math.round(value * 100)}%`),
+  )
+  container.replaceChildren(content)
+}
+
+
+
+function syncGridLayers() {
+  if (!map) {
+    return
+  }
+  for (const layer of gridLayers) {
+    map.removeLayer(layer)
+  }
+  gridLayers = []
+
+  if (!store.activeLayerIds.length) {
+    return
+  }
+
+  const sortedLayerIds = [...store.activeLayerIds].sort((left, right) => {
+    const leftSpectral = SPECTRAL_LAYERS.has(left)
+    const rightSpectral = SPECTRAL_LAYERS.has(right)
+    if (leftSpectral === rightSpectral) {
+      return 0
+    }
+    return leftSpectral ? -1 : 1
+  })
+
+  for (const [index, layerId] of sortedLayerIds.entries()) {
+    const layer = new VectorLayer({
+      source: gridSource,
+      style: buildGridLayerStyle(layerId, index),
+      zIndex: SPECTRAL_LAYERS.has(layerId) ? 2 : 3 + index,
+    })
+    gridLayers.push(layer)
+    map.addLayer(layer)
+  }
+}
+
+const activeLayerLabel = computed(() => {
+  const layer = store.availableLayers.find((item) => item.id === store.primaryLayerId)
+  return getLayerMeta(store.primaryLayerId, layer || {}).label
+})
+
+const combinedFieldsGeoJson = computed(() => {
+  const autoFeatures = store.fieldsGeoJson?.features || []
+  const manualFeatures = store.manualFieldsGeoJson?.features || []
+  return {
+    type: 'FeatureCollection',
+    features: [...autoFeatures, ...manualFeatures],
+  }
+})
+
+const shortVisibleRunId = computed(() => String(store.visibleRunId || '').slice(0, 8))
+const satelliteMetaLabel = computed(() => {
+  const scene = store.satelliteScene
+  if (!store.showSatelliteBrowse || !scene) {
+    return ''
+  }
+  if (scene.status === 'no_data') {
+    return locale.value === 'ru'
+      ? 'Спутник: нет пригодной сцены'
+      : 'Satellite: no usable scene'
+  }
+  const dateToken = scene.resolved_date || scene.requested_date || scene.requested_window?.start || 'auto'
+  const modeLabel = scene.status === 'fallback_window'
+    ? (locale.value === 'ru' ? 'автоподбор по окну' : 'window fallback')
+    : ''
+  const cloud = scene.cloud_cover_pct === null || scene.cloud_cover_pct === undefined
+    ? (locale.value === 'ru' ? 'облачность —' : 'cloud —')
+    : (locale.value === 'ru' ? `облачность ${Number(scene.cloud_cover_pct).toFixed(0)}%` : `cloud ${Number(scene.cloud_cover_pct).toFixed(0)}%`)
+  return locale.value === 'ru'
+    ? `Спутник: ${dateToken}${modeLabel ? ` · ${modeLabel}` : ''} · ${cloud} · ${scene.provider_account || 'primary'}`
+    : `Satellite: ${dateToken}${modeLabel ? ` · ${modeLabel}` : ''} · ${cloud} · ${scene.provider_account || 'primary'}`
+})
+
+const debugRunOptions = computed(() => {
+  return (store.runSummaries || []).map((run) => ({
+    id: run.id,
+    label: `${String(run.id).slice(0, 8)} · ${getTaskStageLabel(run.status, run.status)} · ${getDetectionPresetMeta(run.preset || 'standard').label}`,
+  }))
+})
+
+const debugTileOptions = computed(() => {
+  return (store.debugTilesCatalog || []).map((tile) => ({
+    id: String(tile.tile_id || ''),
+    label: String(tile.tile_id || ''),
+  }))
+})
+
+const debugLayerOptions = computed(() => {
+  return (store.selectedDebugTileDetail?.available_layers || []).map((layer) => ({
+    id: String(layer.id || ''),
+    label: layer.label || String(layer.id || ''),
+  }))
+})
+
+const selectedDebugRuntimeMeta = computed(() => store.selectedDebugTileDetail?.runtime_meta || null)
+
+const debugWatershedLabel = computed(() => {
+  const runtime = selectedDebugRuntimeMeta.value || {}
+  if (!runtime || !Object.keys(runtime).length) return '—'
+  if (runtime.watershed_rollback_reason) {
+    return locale.value === 'ru'
+      ? `откат · ${runtime.watershed_rollback_reason}`
+      : `rollback · ${runtime.watershed_rollback_reason}`
+  }
+  if (runtime.watershed_applied) return locale.value === 'ru' ? 'применён' : 'applied'
+  if (runtime.watershed_skipped_reason) {
+    return locale.value === 'ru'
+      ? `пропущен · ${runtime.watershed_skipped_reason}`
+      : `skipped · ${runtime.watershed_skipped_reason}`
+  }
+  return '—'
+})
+
+const debugComponentSummary = computed(() => {
+  const runtime = selectedDebugRuntimeMeta.value || {}
+  if (!runtime || !Object.keys(runtime).length) return '—'
+  const parts = [
+    `grow ${runtime.components_after_grow ?? 0}`,
+    `gap ${runtime.components_after_gap_close ?? 0}`,
+    `infill ${runtime.components_after_infill ?? 0}`,
+    `merge ${runtime.components_after_merge ?? 0}`,
+    `ws ${runtime.components_after_watershed ?? 0}`,
+  ]
+  return parts.join(' · ')
+})
+
+const debugSplitP50 = computed(() => {
+  const value = Number(selectedDebugRuntimeMeta.value?.split_score_p50)
+  return Number.isFinite(value) ? value.toFixed(3) : '—'
+})
+
+const debugSplitP90 = computed(() => {
+  const value = Number(selectedDebugRuntimeMeta.value?.split_score_p90)
+  return Number.isFinite(value) ? value.toFixed(3) : '—'
+})
+
+function syncSatelliteLayer(payload = store.satelliteScene) {
+  if (!satelliteLayer) {
+    return
+  }
+  if (!store.showSatelliteBrowse || !payload?.image_base64 || !Array.isArray(payload?.bbox)) {
+    satelliteLayer.setVisible(false)
+    satelliteLayer.setSource(null)
+    return
+  }
+  const imageExtent = transformExtent(payload.bbox, 'EPSG:4326', 'EPSG:3857')
+  satelliteLayer.setSource(
+    new ImageStatic({
+      url: `data:image/png;base64,${payload.image_base64}`,
+      imageExtent,
+      projection: 'EPSG:3857',
+      interpolate: false,
+    }),
+  )
+  satelliteLayer.setVisible(true)
+}
+
+function syncDebugOverlayLayer(payload = store.debugLayerPayload) {
+  if (!debugOverlayLayer) {
+    return
+  }
+  if (!store.expertMode || !store.debugOverlayEnabled || !payload?.image_base64 || !Array.isArray(payload?.bounds)) {
+    debugOverlayLayer.setVisible(false)
+    debugOverlayLayer.setSource(null)
+    return
+  }
+  const imageExtent = transformExtent(payload.bounds, 'EPSG:4326', 'EPSG:3857')
+  debugOverlayLayer.setOpacity(Math.min(0.95, Math.max(0.15, Number(store.debugOverlayOpacity || 0.5))))
+  debugOverlayLayer.setSource(
+    new ImageStatic({
+      url: `data:image/png;base64,${payload.image_base64}`,
+      imageExtent,
+      projection: 'EPSG:3857',
+      interpolate: false,
+    }),
+  )
+  debugOverlayLayer.setVisible(true)
+}
+
+async function refreshDebugTiles() {
+  if (!store.selectedDebugRunId) {
+    return
+  }
+  await store.loadRunDebugTiles(store.selectedDebugRunId)
+}
+
+async function loadSatelliteLayer(options = {}) {
+  const requestToken = ++satelliteLoadToken
+  if (!map || !store.showSatelliteBrowse) {
+    syncSatelliteLayer(null)
+    return
+  }
+  const mapSize = map.getSize()
+  if (!mapSize) {
+    return
+  }
+  const extent4326 = transformExtent(map.getView().calculateExtent(mapSize), 'EPSG:3857', 'EPSG:4326')
+  const width = Math.max(256, Math.min(1280, Math.round(mapSize[0])))
+  const height = Math.max(256, Math.min(1280, Math.round(mapSize[1])))
+  const payload = await store.loadSatelliteScene({
+    bbox: extent4326,
+    width,
+    height,
+    manual: Boolean(options.manual),
+  })
+  if (requestToken !== satelliteLoadToken) {
+    return
+  }
+  syncSatelliteLayer(payload)
+}
+
+
+
+function mapViewZoomToGridZoom() {
+  const zoom = Number(map?.getView()?.getZoom?.() || 11)
+  if (zoom < 10) return 0
+  if (zoom < 11.5) return 1
+  if (zoom < 13) return 2
+  if (zoom < 14.5) return 3
+  return 4
+}
+
+function syncWindCanvasSize() {
+  if (!windCanvas.value || !mapContainer.value) {
+    return
+  }
+  const width = Math.max(1, Math.round(mapContainer.value.clientWidth))
+  const height = Math.max(1, Math.round(mapContainer.value.clientHeight))
+  if (windCanvas.value.width !== width) windCanvas.value.width = width
+  if (windCanvas.value.height !== height) windCanvas.value.height = height
+}
+
+function clearWindCanvas() {
+  const ctx = windCanvas.value?.getContext?.('2d')
+  if (!ctx || !windCanvas.value) {
+    return
+  }
+  ctx.clearRect(0, 0, windCanvas.value.width, windCanvas.value.height)
+}
+
+function densityDivisor() {
+  if (store.mapLabelDensity === 'full') return 1
+  if (store.mapLabelDensity === 'compact') return 2
+  return 4
+}
+
+function renderWindStreaks() {
+  syncWindCanvasSize()
+  clearWindCanvas()
+  if (!store.activeLayers.wind || !windCanvas.value || !map || !gridSource) {
+    windRenderState.value = 'off'
+    return
+  }
+
+  const features = gridSource.getFeatures()
+  if (!features.length) {
+    windRenderState.value = 'off'
+    return
+  }
+
+  const vectorFeatures = features.filter((feature) => {
+    const u = Number(feature.get('u_wind_10m'))
+    const v = Number(feature.get('v_wind_10m'))
+    return Number.isFinite(u) && Number.isFinite(v)
+  })
+  if (!vectorFeatures.length) {
+    const hasSpeedOnly = features.some((feature) => Number.isFinite(Number(feature.get('wind_speed_m_s'))))
+    windRenderState.value = hasSpeedOnly ? 'speed_only' : 'off'
+    return
+  }
+
+  windRenderState.value = 'vector'
+  const ctx = windCanvas.value.getContext('2d')
+  const zoom = Number(map.getView().getZoom() || 11)
+  const divisor = densityDivisor()
+  const lineWidth = store.animationDensity === 'low' ? 1 : 1.25
+
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+
+  vectorFeatures.forEach((feature, index) => {
+    const row = Number(feature.get('row') || 0)
+    const col = Number(feature.get('col') || 0)
+    if (((row + col + index) % divisor) !== 0) {
+      return
+    }
+
+    const geometry = feature.getGeometry()
+    if (!geometry) {
+      return
+    }
+    const extent = geometry.getExtent()
+    const center = [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2]
+    const pixel = map.getPixelFromCoordinate(center)
+    if (!pixel) {
+      return
+    }
+
+    const u = Number(feature.get('u_wind_10m'))
+    const v = Number(feature.get('v_wind_10m'))
+    const speed = Number(feature.get('wind_speed_m_s'))
+    const speedNorm = Number.isFinite(speed) ? speed : Math.sqrt(u * u + v * v)
+    const magnitude = Math.sqrt(u * u + v * v)
+    if (!Number.isFinite(magnitude) || magnitude <= 0.001) {
+      return
+    }
+
+    const length = Math.max(10, Math.min(30, speedNorm * (2.4 + zoom * 0.12)))
+    const dx = (u / magnitude) * length
+    const dy = (-v / magnitude) * length
+    const color = valueToColor(speedNorm, 'wind')
+
+    ctx.strokeStyle = color
+    ctx.lineWidth = lineWidth
+    ctx.globalAlpha = 0.85
+    ctx.beginPath()
+    ctx.moveTo(pixel[0], pixel[1])
+    ctx.lineTo(pixel[0] + dx, pixel[1] + dy)
+    ctx.stroke()
+
+    ctx.globalAlpha = 0.36
+    ctx.beginPath()
+    ctx.moveTo(pixel[0] - dx * 0.28, pixel[1] - dy * 0.28)
+    ctx.lineTo(pixel[0], pixel[1])
+    ctx.stroke()
+
+    ctx.globalAlpha = 0.2
+    ctx.beginPath()
+    ctx.moveTo(pixel[0] - dx * 0.5, pixel[1] - dy * 0.5)
+    ctx.lineTo(pixel[0] - dx * 0.18, pixel[1] - dy * 0.18)
+    ctx.stroke()
+  })
+
+  ctx.restore()
+}
+
+onMounted(() => {
+  fieldsSource = new VectorSource()
+  managementZonesSource = new VectorSource()
+  gridSource = new VectorSource()
+  drawSource = new VectorSource()
+  satelliteLayer = new ImageLayer({ source: null, visible: false, zIndex: 1.5, opacity: 0.94 })
+  debugOverlayLayer = new ImageLayer({ source: null, visible: false, zIndex: 10.5, opacity: 0.5 })
+  managementZonesLayer = new VectorLayer({ source: managementZonesSource, style: resolveZoneStyle, zIndex: 12, visible: false })
+  fieldsLayer = new VectorLayer({ source: fieldsSource, style: (f) => resolveFieldStyle(f, store), zIndex: 20 })
+  drawLayer = new VectorLayer({ source: drawSource, style: drawStyle, zIndex: 21 })
+
+  map = new Map({
+    target: mapContainer.value,
+    layers: [new TileLayer({ source: new OSM() }), satelliteLayer, debugOverlayLayer, managementZonesLayer, fieldsLayer, drawLayer],
+    view: new View({
+      center: fromLonLat([store.centerLon, store.centerLat]),
+      zoom: 11,
+    }),
+  })
+  syncGridLayers()
+
+  let _resizeRaf = null
+  resizeHandler = () => {
+    if (_resizeRaf) cancelAnimationFrame(_resizeRaf)
+    _resizeRaf = requestAnimationFrame(() => {
+      _resizeRaf = null
+      if (map) map.updateSize()
+      syncWindCanvasSize()
+      renderWindStreaks()
+    })
+  }
+  window.addEventListener('resize', resizeHandler)
+  requestAnimationFrame(() => {
+    if (map) {
+      map.updateSize()
+    }
+    syncWindCanvasSize()
+    renderWindStreaks()
+  })
+
+  const tooltipEl = document.createElement('div')
+  tooltipEl.className = 'map-tooltip'
+  const tooltip = new Overlay({
+    element: tooltipEl,
+    positioning: 'bottom-left',
+    offset: [14, -10],
+  })
+  map.addOverlay(tooltip)
+
+  let hoveredFeature = null
+  map.on('pointermove', (event) => {
+    if (hoveredFeature) {
+      hoveredFeature.setStyle(undefined)
+      hoveredFeature = null
+    }
+    const hoveredItems = []
+    map.forEachFeatureAtPixel(event.pixel, (item) => {
+      hoveredItems.push(item)
+      return null
+    })
+    const feature =
+      hoveredItems.find((item) => item.getProperties()?.field_id) ||
+      hoveredItems.find((item) => item.getProperties()?.kind === 'management_zone')
+    if (!feature) {
+      tooltip.setPosition(undefined)
+      map.getTargetElement().style.cursor = ''
+      return
+    }
+    const props = feature.getProperties()
+    if (props.field_id) {
+      hoveredFeature = feature
+      feature.setStyle(fieldHoverStyle)
+      renderFieldTooltipContent(tooltipEl, props)
+      map.getTargetElement().style.cursor = 'pointer'
+    } else if (props.kind === 'management_zone') {
+      renderManagementZoneTooltipContent(tooltipEl, props)
+      map.getTargetElement().style.cursor = 'pointer'
+    } else {
+      tooltip.setPosition(undefined)
+      map.getTargetElement().style.cursor = ''
+      return
+    }
+    tooltip.setPosition(event.coordinate)
+  })
+
+  map.on('singleclick', (event) => {
+    if (store.isPickingSearchCenter) {
+      const [lon, lat] = toLonLat(event.coordinate)
+      const confirmed = window.confirm(
+        `Использовать эту точку как центр поиска?\nШирота: ${lat.toFixed(6)}\nДолгота: ${lon.toFixed(6)}`
+      )
+      if (confirmed) {
+        store.applySearchCenter(lat, lon)
+      } else {
+        store.toggleSearchCenterPicking()
+      }
+      return
+    }
+
+    const clickedItems = []
+    map.forEachFeatureAtPixel(event.pixel, (item) => {
+      clickedItems.push(item)
+      return null
+    })
+    const feature = clickedItems.find((item) => item.getProperties()?.field_id)
+    if (feature?.getProperties()?.field_id) {
+      const additive = Boolean(
+        event.originalEvent?.ctrlKey ||
+        event.originalEvent?.metaKey ||
+        event.originalEvent?.shiftKey
+      )
+      if (store.mergeMode) {
+        store.toggleMergeFieldSelection(feature.getProperties().field_id)
+        fieldsLayer?.changed()
+        return
+      }
+      store.selectField(feature.getProperties(), { additive })
+      fieldsLayer?.changed()
+      return
+    }
+    store.clearFieldSelection()
+    fieldsLayer?.changed()
+  })
+
+  map.on('moveend', () => {
+    loadSatelliteLayer()
+    loadGridLayer()
+    renderWindStreaks()
+  })
+})
+
+onBeforeUnmount(() => {
+  if (gridRequestController) {
+    gridRequestController.abort()
+    gridRequestController = null
+  }
+  if (resizeHandler) {
+    window.removeEventListener('resize', resizeHandler)
+    resizeHandler = null
+  }
+  if (map) {
+    map.setTarget(undefined)
+    map = null
+  }
+})
+
+watch(
+  () => combinedFieldsGeoJson.value,
+  (geojson) => {
+    if (!fieldsSource) {
+      return
+    }
+    fieldsSource.clear()
+    if (geojson?.features?.length) {
+      const features = new GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' })
+      fieldsSource.addFeatures(features)
+      if (!suppressFieldFit) {
+        const extent = fieldsSource.getExtent()
+        if (extent && Number.isFinite(extent[0])) {
+          map.getView().fit(extent, {
+            padding: [60, 60, 60, 60],
+            duration: store.animationDensity === 'low' ? 180 : 600,
+            maxZoom: 15,
+          })
+        }
+      }
+      suppressFieldFit = false
+      loadGridLayer()
+      fieldsLayer?.changed()
+      renderWindStreaks()
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  () => store.fieldScenarios,
+  (scenarios) => {
+    if (!fieldsSource || !scenarios?.length) return
+    const fieldId = scenarios[0]?.field_id
+    if (!fieldId) return
+    const feature = fieldsSource.getFeatures().find((f) => f.get('field_id') === fieldId)
+    if (feature && !feature.get('has_scenarios')) {
+      feature.set('has_scenarios', true)
+      fieldsLayer?.changed()
+    }
+  },
+)
+
+watch(
+  () => [store.fieldManagementZones, store.showManagementZonesOverlay],
+  () => {
+    if (!managementZonesSource || !managementZonesLayer) {
+      return
+    }
+    managementZonesSource.clear()
+    if (!store.showManagementZonesOverlay) {
+      managementZonesLayer.setVisible(false)
+      return
+    }
+    const geojson = store.fieldManagementZones?.geojson
+    if (geojson?.features?.length) {
+      const features = new GeoJSON().readFeatures(geojson, { featureProjection: 'EPSG:3857' })
+      managementZonesSource.addFeatures(features)
+      managementZonesLayer.setVisible(true)
+      return
+    }
+    managementZonesLayer.setVisible(false)
+  },
+  { immediate: true },
+)
+
+watch(
+  () => [store.expertMode, store.visibleRunId],
+  async ([expertModeEnabled, visibleRunId]) => {
+    if (!expertModeEnabled) {
+      store.clearDebugOverlay()
+      return
+    }
+    const targetRunId = store.selectedDebugRunId || visibleRunId
+    if (!targetRunId) {
+      return
+    }
+    if (store.selectedDebugRunId !== targetRunId) {
+      store.selectedDebugRunId = targetRunId
+    }
+    if (!store.debugTilesCatalog.length || store.selectedDebugRunId === targetRunId) {
+      await store.loadRunDebugTiles(targetRunId)
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  () => store.selectedDebugRunId,
+  async (runId, previousRunId) => {
+    if (!store.expertMode) {
+      return
+    }
+    if (!runId) {
+      store.debugTilesCatalog = []
+      store.selectedDebugTileId = ''
+      store.selectedDebugLayerId = ''
+      store.selectedDebugTileDetail = null
+      store.clearDebugOverlay()
+      return
+    }
+    if (runId !== previousRunId || !store.debugTilesCatalog.length) {
+      await store.loadRunDebugTiles(runId)
+    }
+  },
+)
+
+watch(
+  () => store.selectedDebugTileId,
+  async (tileId, previousTileId) => {
+    if (!store.expertMode || !store.selectedDebugRunId || !tileId || tileId === previousTileId) {
+      return
+    }
+    await store.loadDebugTile(store.selectedDebugRunId, tileId, { silent: true })
+  },
+)
+
+watch(
+  () => [store.selectedDebugLayerId, store.debugOverlayEnabled, store.selectedDebugRunId, store.selectedDebugTileId],
+  async ([layerId, enabled, runId, tileId]) => {
+    if (!store.expertMode || !enabled) {
+      syncDebugOverlayLayer(null)
+      return
+    }
+    if (!runId || !tileId || !layerId) {
+      syncDebugOverlayLayer(null)
+      return
+    }
+    await store.loadDebugLayer(runId, tileId, layerId, { silent: true })
+  },
+)
+
+watch(
+  () => [store.debugLayerPayload, store.debugOverlayOpacity, store.debugOverlayEnabled, store.expertMode],
+  () => {
+    syncDebugOverlayLayer(store.debugLayerPayload)
+  },
+  { immediate: true },
+)
+
+watch(
+  () => [store.centerLat, store.centerLon],
+  ([lat, lon]) => {
+    if (!map) {
+      return
+    }
+    suppressFieldFit = true
+    map.getView().animate({
+      center: fromLonLat([lon, lat]),
+      duration: store.animationDensity === 'low' ? 160 : 500,
+    })
+  },
+)
+
+watch(
+  () => store.isPickingSearchCenter,
+  (enabled) => {
+    if (!map?.getTargetElement()) {
+      return
+    }
+    map.getTargetElement().style.cursor = enabled ? 'crosshair' : ''
+  },
+)
+
+watch(
+  () => [store.activeLayerIds, store.visibleRunId],
+  () => {
+    syncGridLayers()
+    loadGridLayer()
+    renderWindStreaks()
+  },
+)
+
+watch(
+  () => [store.showSatelliteBrowse, store.satelliteBrowseDate, store.startDate, store.endDate, store.maxCloudPct],
+  () => {
+    if (!store.showSatelliteBrowse) {
+      syncSatelliteLayer(null)
+      return
+    }
+    loadSatelliteLayer({ manual: true })
+  },
+)
+
+watch(
+  () => store.showFieldsOnly,
+  () => {
+    syncGridLayers()
+    loadGridLayer()
+    renderWindStreaks()
+  },
+)
+
+watch(
+  () => store.showFieldBoundaries,
+  (visible) => {
+    if (fieldsLayer) {
+      fieldsLayer.setVisible(visible)
+    }
+  },
+)
+
+watch(
+  () => [store.drawMode, store.splitMode],
+  ([drawEnabled, splitEnabled]) => {
+    if (!map || !drawSource) {
+      return
+    }
+    if (drawInteraction) {
+      map.removeInteraction(drawInteraction)
+      drawInteraction = null
+    }
+    drawSource.clear()
+    if (!drawEnabled && !splitEnabled) {
+      return
+    }
+    drawInteraction = new Draw({ source: drawSource, type: splitEnabled ? 'LineString' : 'Polygon' })
+    drawInteraction.on('drawend', async (event) => {
+      const geometry = new GeoJSON().writeFeatureObject(event.feature, {
+        dataProjection: 'EPSG:4326',
+        featureProjection: 'EPSG:3857',
+      }).geometry
+      if (splitEnabled) {
+        await store.splitSelectedField(geometry)
+      } else {
+        const field = await store.createManualField(geometry)
+        if (field) {
+          event.feature.setProperties({
+            field_id: field.id,
+            aoi_run_id: field.aoi_run_id,
+            area_m2: field.area_m2,
+            perimeter_m: field.perimeter_m,
+            quality_score: field.quality_score,
+            quality_confidence: field.quality_score ?? 1,
+            quality_band: 'manual',
+            quality_label: 'manual',
+            quality_reason: 'Контур подтверждён вручную.',
+            source: field.source,
+          })
+          fieldsSource.addFeature(event.feature)
+        }
+      }
+      drawSource.clear()
+      if (drawInteraction) {
+        map.removeInteraction(drawInteraction)
+        drawInteraction = null
+      }
+    })
+    map.addInteraction(drawInteraction)
+  },
+)
+
+watch(
+  () => [store.mergeMode, store.mergeSelectionIds, store.selectedFieldIds],
+  () => {
+    fieldsLayer?.changed()
+  },
+  { deep: true },
+)
+
+async function loadGridLayer() {
+  if (!map || !gridSource) {
+    return
+  }
+  if (gridRequestController) {
+    gridRequestController.abort()
+    gridRequestController = null
+  }
+  gridSource.clear()
+  if (!store.visibleRunId || !store.activeLayerIds.length) {
+    store.gridLayerStatus = 'idle'
+    renderWindStreaks()
+    return
+  }
+  store.gridLayerStatus = 'loading'
+  const extent4326 = transformExtent(map.getView().calculateExtent(map.getSize()), 'EPSG:3857', 'EPSG:4326')
+  const selectedZoom = mapViewZoomToGridZoom()
+  gridRequestController = new AbortController()
+  try {
+    const response = await axios.get(`${API_BASE}/layers/${store.primaryLayerId}/grid`, {
+      signal: gridRequestController.signal,
+      params: {
+        aoi_run_id: store.visibleRunId,
+        zoom: selectedZoom,
+        allow_run_fallback: false,
+        final_fields_only: store.showFieldsOnly,
+        minx: extent4326[0],
+        miny: extent4326[1],
+        maxx: extent4326[2],
+        maxy: extent4326[3],
+      },
+    })
+    if (response.data?.features?.length) {
+      const features = new GeoJSON().readFeatures(response.data, { featureProjection: 'EPSG:3857' })
+      gridSource.addFeatures(features)
+      store.gridLayerStatus = 'ready'
+      renderWindStreaks()
+      return
+    }
+    if (selectedZoom !== 2) {
+      const fallback = await axios.get(`${API_BASE}/layers/${store.primaryLayerId}/grid`, {
+        signal: gridRequestController.signal,
+        params: {
+          aoi_run_id: store.visibleRunId,
+          zoom: 2,
+          allow_run_fallback: false,
+          final_fields_only: store.showFieldsOnly,
+          minx: extent4326[0],
+          miny: extent4326[1],
+          maxx: extent4326[2],
+          maxy: extent4326[3],
+        },
+      })
+      if (fallback.data?.features?.length) {
+        const features = new GeoJSON().readFeatures(fallback.data, { featureProjection: 'EPSG:3857' })
+        gridSource.addFeatures(features)
+        store.gridLayerStatus = 'ready'
+        renderWindStreaks()
+        return
+      }
+    }
+    store.gridLayerStatus = 'no_data'
+    renderWindStreaks()
+  } catch (error) {
+    if (store.isAbortError?.(error) || error?.code === 'ERR_CANCELED') {
+      return
+    }
+    store.gridLayerStatus = 'error'
+    store.addLog(`Не удалось загрузить слой ${store.primaryLayerId}: сетка данных недоступна`)
+  } finally {
+    gridRequestController = null
+  }
+}
+</script>
+
+<style scoped>
+.map-shell {
+  position: absolute;
+  inset: 8px;
+  z-index: 1;
+  overflow: hidden;
+  border: 2px solid;
+  border-color: var(--win-shadow-light) var(--win-shadow-dark) var(--win-shadow-dark) var(--win-shadow-light);
+  background: var(--win-bg);
+}
+
+.map-toolbar {
+  position: absolute;
+  top: 6px;
+  left: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.map-title {
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.map-toolbar-meta {
+  display: flex;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.map-run-pending {
+  color: #8a5a17;
+}
+
+.map-container {
+  position: absolute;
+  inset: 30px 8px 8px;
+  border: 2px solid;
+  border-color: var(--win-shadow-mid) var(--win-shadow-light) var(--win-shadow-light) var(--win-shadow-mid);
+  background: #e3e0d8;
+}
+
+.wind-canvas {
+  position: absolute;
+  inset: 30px 8px 8px;
+  z-index: 4;
+  pointer-events: none;
+}
+
+:global(.map-tooltip) {
+  background: var(--tooltip-bg);
+  border: 2px solid;
+  border-color: var(--win-shadow-light) var(--win-shadow-dark) var(--win-shadow-dark) var(--win-shadow-light);
+  padding: 8px 10px;
+  color: var(--text-main);
+  font-size: 12px;
+  min-width: 160px;
+}
+
+:global(.tooltip-title) {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.map-overlay-status {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  padding: 6px 16px;
+  border: 2px solid;
+  border-color: var(--win-shadow-light) var(--win-shadow-dark) var(--win-shadow-dark) var(--win-shadow-light);
+  background: var(--win-bg);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.map-overlay-warn {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.map-overlay-secondary {
+  bottom: 52px;
+  background: #e8eef7;
+  color: #2d5a80;
+}
+
+.map-overlay-error {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.toolbar-toggle-btn {
+  padding: 2px 8px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  border: 2px solid;
+  border-color: var(--win-shadow-light) var(--win-shadow-dark) var(--win-shadow-dark) var(--win-shadow-light);
+  background: var(--win-bg);
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.toolbar-toggle-btn:hover {
+  background: var(--btn-hover-bg, #d4d0c8);
+}
+
+.toolbar-toggle-btn.active {
+  border-color: var(--win-shadow-dark) var(--win-shadow-light) var(--win-shadow-light) var(--win-shadow-dark);
+  background: var(--btn-active-bg, #c8c4bc);
+}
+
+.map-debug-panel {
+  position: absolute;
+  top: 44px;
+  right: 18px;
+  z-index: 11;
+  width: 320px;
+  padding: 10px;
+  border: 2px solid;
+  border-color: var(--win-shadow-light) var(--win-shadow-dark) var(--win-shadow-dark) var(--win-shadow-light);
+  background: rgba(228, 225, 217, 0.96);
+  color: var(--text-main);
+  font-size: 12px;
+}
+
+.map-debug-title {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.map-debug-controls {
+  display: grid;
+  gap: 8px;
+}
+
+.map-debug-controls label,
+.map-debug-slider {
+  display: grid;
+  gap: 4px;
+}
+
+.map-debug-controls select,
+.map-debug-slider input {
+  width: 100%;
+}
+
+.map-debug-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.map-debug-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-debug-meta {
+  margin-top: 8px;
+  display: grid;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.map-debug-empty {
+  margin-top: 8px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .map-shell {
+    inset: 6px;
+  }
+
+  .map-toolbar {
+    top: calc(46px + env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+    align-items: center;
+    flex-direction: row;
+    pointer-events: none;
+  }
+
+  .map-title {
+    display: none;
+  }
+
+  .map-toolbar-meta {
+    display: none;
+  }
+
+  .map-toolbar .toolbar-toggle-btn {
+    pointer-events: auto;
+    margin-left: auto;
+    min-width: 42px;
+    width: 42px;
+    min-height: 42px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+  }
+
+  .map-toolbar .toolbar-toggle-btn::after {
+    content: '▣';
+    font-size: 18px;
+    line-height: 1;
+  }
+
+  .map-container,
+  .wind-canvas {
+    inset: 6px;
+  }
+
+  .map-overlay-status {
+    left: 8px;
+    right: 8px;
+    transform: none;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .map-debug-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+}
+
+@media (max-width: 960px) and (max-height: 520px) {
+  .map-shell {
+    inset: 6px;
+  }
+
+  .map-toolbar {
+    top: 6px;
+    left: 8px;
+    right: 8px;
+    align-items: center;
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .map-title {
+    display: none;
+  }
+
+  .map-toolbar-meta {
+    display: none;
+  }
+
+  .toolbar-toggle-btn {
+    flex: 0 0 auto;
+    margin-left: auto;
+    max-width: none;
+    min-width: 38px;
+    width: 38px;
+    min-height: 32px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+  }
+
+  .toolbar-toggle-btn::after {
+    content: '▣';
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .map-container,
+  .wind-canvas {
+    inset: 6px;
+  }
+
+  .map-debug-panel {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: calc(100dvh - var(--mobile-taskbar-height, 46px) - 70px);
+    overflow-y: auto;
+  }
+}
+</style>

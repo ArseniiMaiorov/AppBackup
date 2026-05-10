@@ -1,0 +1,358 @@
+{
+  "region_code": "23",
+  "region_name": "Краснодарский край",
+  "generated_at": "2026-03-19T14:48:57.558218Z",
+  "profile": {
+    "ml_extent_bin_threshold": 0.36,
+    "min_field_area_ha": 1.5,
+    "boundary_outer_dilation_px": 0,
+    "vectorize_simplify_tol_m": 2.5,
+    "water_edge_risk_threshold": 0.5,
+    "road_split_min_width_m": 20.0,
+    "finetune_lr_multiplier": 0.08,
+    "finetune_freeze_pct": 0.55,
+    "classifier_regional_weight": 3.0
+  },
+  "tiles": [
+    {
+      "tile_id": "krd_kuban_w1",
+      "lat": 45.45,
+      "lon": 38.8,
+      "description": "Куб. равнина — запад"
+    },
+    {
+      "tile_id": "krd_kuban_w2",
+      "lat": 45.6,
+      "lon": 39.3,
+      "description": "Куб. равнина — центр-запад"
+    },
+    {
+      "tile_id": "krd_kuban_c1",
+      "lat": 45.55,
+      "lon": 40.0,
+      "description": "Куб. равнина — центр"
+    },
+    {
+      "tile_id": "krd_kuban_c2",
+      "lat": 45.3,
+      "lon": 39.8,
+      "description": "Куб. равнина — центр-юг"
+    },
+    {
+      "tile_id": "krd_kuban_e1",
+      "lat": 45.5,
+      "lon": 40.9,
+      "description": "Куб. равнина — восток"
+    },
+    {
+      "tile_id": "krd_kuban_e2",
+      "lat": 45.25,
+      "lon": 41.35,
+      "description": "Куб. равнина — юго-восток"
+    },
+    {
+      "tile_id": "krd_rice_w",
+      "lat": 45.25,
+      "lon": 37.8,
+      "description": "Рисовая зона — запад (Темрюк)"
+    },
+    {
+      "tile_id": "krd_rice_e",
+      "lat": 45.05,
+      "lon": 38.4,
+      "description": "Рисовая зона — восток (р. Кубань)"
+    },
+    {
+      "tile_id": "krd_azov_w",
+      "lat": 46.3,
+      "lon": 38.5,
+      "description": "Азовская степь — запад"
+    },
+    {
+      "tile_id": "krd_azov_e",
+      "lat": 46.2,
+      "lon": 39.8,
+      "description": "Азовская степь — восток"
+    },
+    {
+      "tile_id": "krd_piedmt",
+      "lat": 44.55,
+      "lon": 40.2,
+      "description": "Предгорье — Горячий Ключ"
+    },
+    {
+      "tile_id": "krd_east",
+      "lat": 45.7,
+      "lon": 42.2,
+      "description": "Восточная степь — Кропоткин"
+    }
+  ],
+  "artifacts": {
+    "unet": {
+      "out_pth": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/boundary_unet_v4_region23.pth",
+      "out_onnx": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/unet_region23.onnx",
+      "best_val_loss": 2.93589,
+      "epochs_trained": 50,
+      "train_patches": 500,
+      "val_patches": 88,
+      "history": [
+        {
+          "epoch": 1,
+          "train_loss": 3.79565,
+          "val_loss": 3.64727
+        },
+        {
+          "epoch": 2,
+          "train_loss": 3.55641,
+          "val_loss": 3.4635
+        },
+        {
+          "epoch": 3,
+          "train_loss": 3.39718,
+          "val_loss": 3.29455
+        },
+        {
+          "epoch": 4,
+          "train_loss": 3.29732,
+          "val_loss": 3.23172
+        },
+        {
+          "epoch": 5,
+          "train_loss": 3.23584,
+          "val_loss": 3.19203
+        },
+        {
+          "epoch": 6,
+          "train_loss": 3.20111,
+          "val_loss": 3.15102
+        },
+        {
+          "epoch": 7,
+          "train_loss": 3.16861,
+          "val_loss": 3.13927
+        },
+        {
+          "epoch": 8,
+          "train_loss": 3.14896,
+          "val_loss": 3.11687
+        },
+        {
+          "epoch": 9,
+          "train_loss": 3.12907,
+          "val_loss": 3.1031
+        },
+        {
+          "epoch": 10,
+          "train_loss": 3.11808,
+          "val_loss": 3.09007
+        },
+        {
+          "epoch": 11,
+          "train_loss": 3.1026,
+          "val_loss": 3.07294
+        },
+        {
+          "epoch": 12,
+          "train_loss": 3.10161,
+          "val_loss": 3.06029
+        },
+        {
+          "epoch": 13,
+          "train_loss": 3.0886,
+          "val_loss": 3.04742
+        },
+        {
+          "epoch": 14,
+          "train_loss": 3.0826,
+          "val_loss": 3.05201
+        },
+        {
+          "epoch": 15,
+          "train_loss": 3.07416,
+          "val_loss": 3.02446
+        },
+        {
+          "epoch": 16,
+          "train_loss": 3.07172,
+          "val_loss": 3.03083
+        },
+        {
+          "epoch": 17,
+          "train_loss": 3.0568,
+          "val_loss": 3.03077
+        },
+        {
+          "epoch": 18,
+          "train_loss": 3.04122,
+          "val_loss": 3.01752
+        },
+        {
+          "epoch": 19,
+          "train_loss": 3.03687,
+          "val_loss": 3.01075
+        },
+        {
+          "epoch": 20,
+          "train_loss": 3.03404,
+          "val_loss": 3.01705
+        },
+        {
+          "epoch": 21,
+          "train_loss": 3.01475,
+          "val_loss": 3.00912
+        },
+        {
+          "epoch": 22,
+          "train_loss": 3.0196,
+          "val_loss": 2.99572
+        },
+        {
+          "epoch": 23,
+          "train_loss": 3.0071,
+          "val_loss": 2.99232
+        },
+        {
+          "epoch": 24,
+          "train_loss": 3.0243,
+          "val_loss": 2.98865
+        },
+        {
+          "epoch": 25,
+          "train_loss": 3.01789,
+          "val_loss": 2.98281
+        },
+        {
+          "epoch": 26,
+          "train_loss": 3.00013,
+          "val_loss": 2.98941
+        },
+        {
+          "epoch": 27,
+          "train_loss": 3.00321,
+          "val_loss": 2.97301
+        },
+        {
+          "epoch": 28,
+          "train_loss": 2.99316,
+          "val_loss": 2.9651
+        },
+        {
+          "epoch": 29,
+          "train_loss": 2.99726,
+          "val_loss": 2.9727
+        },
+        {
+          "epoch": 30,
+          "train_loss": 2.98497,
+          "val_loss": 2.97776
+        },
+        {
+          "epoch": 31,
+          "train_loss": 2.98073,
+          "val_loss": 2.96539
+        },
+        {
+          "epoch": 32,
+          "train_loss": 2.98211,
+          "val_loss": 2.95617
+        },
+        {
+          "epoch": 33,
+          "train_loss": 2.98759,
+          "val_loss": 2.95817
+        },
+        {
+          "epoch": 34,
+          "train_loss": 2.98101,
+          "val_loss": 2.95845
+        },
+        {
+          "epoch": 35,
+          "train_loss": 2.97252,
+          "val_loss": 2.95521
+        },
+        {
+          "epoch": 36,
+          "train_loss": 2.97361,
+          "val_loss": 2.94818
+        },
+        {
+          "epoch": 37,
+          "train_loss": 2.97849,
+          "val_loss": 2.95748
+        },
+        {
+          "epoch": 38,
+          "train_loss": 2.97224,
+          "val_loss": 2.94438
+        },
+        {
+          "epoch": 39,
+          "train_loss": 2.97054,
+          "val_loss": 2.95595
+        },
+        {
+          "epoch": 40,
+          "train_loss": 2.97382,
+          "val_loss": 2.9441
+        },
+        {
+          "epoch": 41,
+          "train_loss": 2.97076,
+          "val_loss": 2.9611
+        },
+        {
+          "epoch": 42,
+          "train_loss": 2.96609,
+          "val_loss": 2.95082
+        },
+        {
+          "epoch": 43,
+          "train_loss": 2.96951,
+          "val_loss": 2.94812
+        },
+        {
+          "epoch": 44,
+          "train_loss": 2.97073,
+          "val_loss": 2.94198
+        },
+        {
+          "epoch": 45,
+          "train_loss": 2.96062,
+          "val_loss": 2.94035
+        },
+        {
+          "epoch": 46,
+          "train_loss": 2.9626,
+          "val_loss": 2.93589
+        },
+        {
+          "epoch": 47,
+          "train_loss": 2.96648,
+          "val_loss": 2.94506
+        },
+        {
+          "epoch": 48,
+          "train_loss": 2.97101,
+          "val_loss": 2.94427
+        },
+        {
+          "epoch": 49,
+          "train_loss": 2.95908,
+          "val_loss": 2.9429
+        },
+        {
+          "epoch": 50,
+          "train_loss": 2.9596,
+          "val_loss": 2.94687
+        }
+      ]
+    },
+    "classifier": {
+      "out_pkl": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/object_classifier_region23.pkl",
+      "n_regional_samples": 269,
+      "n_global_samples": 0,
+      "f1_regional_holdin": 1.0
+    }
+  }
+}

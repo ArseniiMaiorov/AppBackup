@@ -1,0 +1,573 @@
+{
+  "pipeline": "regional_supplement_v1",
+  "generated_at": "2026-03-19T18:04:55.665928Z",
+  "total_elapsed_s": 25797.1,
+  "regions": {
+    "krasnodar": {
+      "region_key": "krasnodar",
+      "code": "23",
+      "name": "Краснодарский край",
+      "n_tiles_defined": 12,
+      "tiles_fetched": 12,
+      "labels_ok": true,
+      "n_complete_pairs": 12,
+      "unet": {
+        "out_pth": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/boundary_unet_v4_region23.pth",
+        "out_onnx": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/unet_region23.onnx",
+        "best_val_loss": 2.93589,
+        "epochs_trained": 50,
+        "train_patches": 500,
+        "val_patches": 88,
+        "history": [
+          {
+            "epoch": 1,
+            "train_loss": 3.79565,
+            "val_loss": 3.64727
+          },
+          {
+            "epoch": 2,
+            "train_loss": 3.55641,
+            "val_loss": 3.4635
+          },
+          {
+            "epoch": 3,
+            "train_loss": 3.39718,
+            "val_loss": 3.29455
+          },
+          {
+            "epoch": 4,
+            "train_loss": 3.29732,
+            "val_loss": 3.23172
+          },
+          {
+            "epoch": 5,
+            "train_loss": 3.23584,
+            "val_loss": 3.19203
+          },
+          {
+            "epoch": 6,
+            "train_loss": 3.20111,
+            "val_loss": 3.15102
+          },
+          {
+            "epoch": 7,
+            "train_loss": 3.16861,
+            "val_loss": 3.13927
+          },
+          {
+            "epoch": 8,
+            "train_loss": 3.14896,
+            "val_loss": 3.11687
+          },
+          {
+            "epoch": 9,
+            "train_loss": 3.12907,
+            "val_loss": 3.1031
+          },
+          {
+            "epoch": 10,
+            "train_loss": 3.11808,
+            "val_loss": 3.09007
+          },
+          {
+            "epoch": 11,
+            "train_loss": 3.1026,
+            "val_loss": 3.07294
+          },
+          {
+            "epoch": 12,
+            "train_loss": 3.10161,
+            "val_loss": 3.06029
+          },
+          {
+            "epoch": 13,
+            "train_loss": 3.0886,
+            "val_loss": 3.04742
+          },
+          {
+            "epoch": 14,
+            "train_loss": 3.0826,
+            "val_loss": 3.05201
+          },
+          {
+            "epoch": 15,
+            "train_loss": 3.07416,
+            "val_loss": 3.02446
+          },
+          {
+            "epoch": 16,
+            "train_loss": 3.07172,
+            "val_loss": 3.03083
+          },
+          {
+            "epoch": 17,
+            "train_loss": 3.0568,
+            "val_loss": 3.03077
+          },
+          {
+            "epoch": 18,
+            "train_loss": 3.04122,
+            "val_loss": 3.01752
+          },
+          {
+            "epoch": 19,
+            "train_loss": 3.03687,
+            "val_loss": 3.01075
+          },
+          {
+            "epoch": 20,
+            "train_loss": 3.03404,
+            "val_loss": 3.01705
+          },
+          {
+            "epoch": 21,
+            "train_loss": 3.01475,
+            "val_loss": 3.00912
+          },
+          {
+            "epoch": 22,
+            "train_loss": 3.0196,
+            "val_loss": 2.99572
+          },
+          {
+            "epoch": 23,
+            "train_loss": 3.0071,
+            "val_loss": 2.99232
+          },
+          {
+            "epoch": 24,
+            "train_loss": 3.0243,
+            "val_loss": 2.98865
+          },
+          {
+            "epoch": 25,
+            "train_loss": 3.01789,
+            "val_loss": 2.98281
+          },
+          {
+            "epoch": 26,
+            "train_loss": 3.00013,
+            "val_loss": 2.98941
+          },
+          {
+            "epoch": 27,
+            "train_loss": 3.00321,
+            "val_loss": 2.97301
+          },
+          {
+            "epoch": 28,
+            "train_loss": 2.99316,
+            "val_loss": 2.9651
+          },
+          {
+            "epoch": 29,
+            "train_loss": 2.99726,
+            "val_loss": 2.9727
+          },
+          {
+            "epoch": 30,
+            "train_loss": 2.98497,
+            "val_loss": 2.97776
+          },
+          {
+            "epoch": 31,
+            "train_loss": 2.98073,
+            "val_loss": 2.96539
+          },
+          {
+            "epoch": 32,
+            "train_loss": 2.98211,
+            "val_loss": 2.95617
+          },
+          {
+            "epoch": 33,
+            "train_loss": 2.98759,
+            "val_loss": 2.95817
+          },
+          {
+            "epoch": 34,
+            "train_loss": 2.98101,
+            "val_loss": 2.95845
+          },
+          {
+            "epoch": 35,
+            "train_loss": 2.97252,
+            "val_loss": 2.95521
+          },
+          {
+            "epoch": 36,
+            "train_loss": 2.97361,
+            "val_loss": 2.94818
+          },
+          {
+            "epoch": 37,
+            "train_loss": 2.97849,
+            "val_loss": 2.95748
+          },
+          {
+            "epoch": 38,
+            "train_loss": 2.97224,
+            "val_loss": 2.94438
+          },
+          {
+            "epoch": 39,
+            "train_loss": 2.97054,
+            "val_loss": 2.95595
+          },
+          {
+            "epoch": 40,
+            "train_loss": 2.97382,
+            "val_loss": 2.9441
+          },
+          {
+            "epoch": 41,
+            "train_loss": 2.97076,
+            "val_loss": 2.9611
+          },
+          {
+            "epoch": 42,
+            "train_loss": 2.96609,
+            "val_loss": 2.95082
+          },
+          {
+            "epoch": 43,
+            "train_loss": 2.96951,
+            "val_loss": 2.94812
+          },
+          {
+            "epoch": 44,
+            "train_loss": 2.97073,
+            "val_loss": 2.94198
+          },
+          {
+            "epoch": 45,
+            "train_loss": 2.96062,
+            "val_loss": 2.94035
+          },
+          {
+            "epoch": 46,
+            "train_loss": 2.9626,
+            "val_loss": 2.93589
+          },
+          {
+            "epoch": 47,
+            "train_loss": 2.96648,
+            "val_loss": 2.94506
+          },
+          {
+            "epoch": 48,
+            "train_loss": 2.97101,
+            "val_loss": 2.94427
+          },
+          {
+            "epoch": 49,
+            "train_loss": 2.95908,
+            "val_loss": 2.9429
+          },
+          {
+            "epoch": 50,
+            "train_loss": 2.9596,
+            "val_loss": 2.94687
+          }
+        ]
+      },
+      "classifier": {
+        "out_pkl": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/object_classifier_region23.pkl",
+        "n_regional_samples": 269,
+        "n_global_samples": 0,
+        "f1_regional_holdin": 1.0
+      },
+      "manifest": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/region23_manifest.json"
+    },
+    "perm": {
+      "region_key": "perm",
+      "code": "59",
+      "name": "Пермский край",
+      "n_tiles_defined": 10,
+      "tiles_fetched": 10,
+      "labels_ok": true,
+      "n_complete_pairs": 10,
+      "unet": {
+        "out_pth": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/boundary_unet_v4_region59.pth",
+        "out_onnx": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/unet_region59.onnx",
+        "best_val_loss": 3.43769,
+        "epochs_trained": 50,
+        "train_patches": 417,
+        "val_patches": 73,
+        "history": [
+          {
+            "epoch": 1,
+            "train_loss": 4.43234,
+            "val_loss": 4.36362
+          },
+          {
+            "epoch": 2,
+            "train_loss": 4.20555,
+            "val_loss": 4.15114
+          },
+          {
+            "epoch": 3,
+            "train_loss": 4.07538,
+            "val_loss": 4.04157
+          },
+          {
+            "epoch": 4,
+            "train_loss": 3.99406,
+            "val_loss": 3.9459
+          },
+          {
+            "epoch": 5,
+            "train_loss": 3.95001,
+            "val_loss": 3.86404
+          },
+          {
+            "epoch": 6,
+            "train_loss": 3.8977,
+            "val_loss": 3.8107
+          },
+          {
+            "epoch": 7,
+            "train_loss": 3.87518,
+            "val_loss": 3.81861
+          },
+          {
+            "epoch": 8,
+            "train_loss": 3.83676,
+            "val_loss": 3.76071
+          },
+          {
+            "epoch": 9,
+            "train_loss": 3.82251,
+            "val_loss": 3.75524
+          },
+          {
+            "epoch": 10,
+            "train_loss": 3.78677,
+            "val_loss": 3.71388
+          },
+          {
+            "epoch": 11,
+            "train_loss": 3.78124,
+            "val_loss": 3.73466
+          },
+          {
+            "epoch": 12,
+            "train_loss": 3.75839,
+            "val_loss": 3.68519
+          },
+          {
+            "epoch": 13,
+            "train_loss": 3.73936,
+            "val_loss": 3.69291
+          },
+          {
+            "epoch": 14,
+            "train_loss": 3.72386,
+            "val_loss": 3.6594
+          },
+          {
+            "epoch": 15,
+            "train_loss": 3.70345,
+            "val_loss": 3.64586
+          },
+          {
+            "epoch": 16,
+            "train_loss": 3.68433,
+            "val_loss": 3.61729
+          },
+          {
+            "epoch": 17,
+            "train_loss": 3.66442,
+            "val_loss": 3.61272
+          },
+          {
+            "epoch": 18,
+            "train_loss": 3.66327,
+            "val_loss": 3.58804
+          },
+          {
+            "epoch": 19,
+            "train_loss": 3.63919,
+            "val_loss": 3.57625
+          },
+          {
+            "epoch": 20,
+            "train_loss": 3.63001,
+            "val_loss": 3.57084
+          },
+          {
+            "epoch": 21,
+            "train_loss": 3.61679,
+            "val_loss": 3.55256
+          },
+          {
+            "epoch": 22,
+            "train_loss": 3.60563,
+            "val_loss": 3.54489
+          },
+          {
+            "epoch": 23,
+            "train_loss": 3.59879,
+            "val_loss": 3.54217
+          },
+          {
+            "epoch": 24,
+            "train_loss": 3.59208,
+            "val_loss": 3.54412
+          },
+          {
+            "epoch": 25,
+            "train_loss": 3.58481,
+            "val_loss": 3.51439
+          },
+          {
+            "epoch": 26,
+            "train_loss": 3.57811,
+            "val_loss": 3.50472
+          },
+          {
+            "epoch": 27,
+            "train_loss": 3.55868,
+            "val_loss": 3.50113
+          },
+          {
+            "epoch": 28,
+            "train_loss": 3.56372,
+            "val_loss": 3.50192
+          },
+          {
+            "epoch": 29,
+            "train_loss": 3.55175,
+            "val_loss": 3.49138
+          },
+          {
+            "epoch": 30,
+            "train_loss": 3.55619,
+            "val_loss": 3.48885
+          },
+          {
+            "epoch": 31,
+            "train_loss": 3.54351,
+            "val_loss": 3.48341
+          },
+          {
+            "epoch": 32,
+            "train_loss": 3.54424,
+            "val_loss": 3.48075
+          },
+          {
+            "epoch": 33,
+            "train_loss": 3.53419,
+            "val_loss": 3.47763
+          },
+          {
+            "epoch": 34,
+            "train_loss": 3.5261,
+            "val_loss": 3.45852
+          },
+          {
+            "epoch": 35,
+            "train_loss": 3.52805,
+            "val_loss": 3.46114
+          },
+          {
+            "epoch": 36,
+            "train_loss": 3.51616,
+            "val_loss": 3.46922
+          },
+          {
+            "epoch": 37,
+            "train_loss": 3.50952,
+            "val_loss": 3.45679
+          },
+          {
+            "epoch": 38,
+            "train_loss": 3.50872,
+            "val_loss": 3.4506
+          },
+          {
+            "epoch": 39,
+            "train_loss": 3.51027,
+            "val_loss": 3.45796
+          },
+          {
+            "epoch": 40,
+            "train_loss": 3.5061,
+            "val_loss": 3.45817
+          },
+          {
+            "epoch": 41,
+            "train_loss": 3.51505,
+            "val_loss": 3.45568
+          },
+          {
+            "epoch": 42,
+            "train_loss": 3.51379,
+            "val_loss": 3.4442
+          },
+          {
+            "epoch": 43,
+            "train_loss": 3.51308,
+            "val_loss": 3.46137
+          },
+          {
+            "epoch": 44,
+            "train_loss": 3.50759,
+            "val_loss": 3.44946
+          },
+          {
+            "epoch": 45,
+            "train_loss": 3.5082,
+            "val_loss": 3.45173
+          },
+          {
+            "epoch": 46,
+            "train_loss": 3.5027,
+            "val_loss": 3.44657
+          },
+          {
+            "epoch": 47,
+            "train_loss": 3.50755,
+            "val_loss": 3.45486
+          },
+          {
+            "epoch": 48,
+            "train_loss": 3.50881,
+            "val_loss": 3.43769
+          },
+          {
+            "epoch": 49,
+            "train_loss": 3.49335,
+            "val_loss": 3.44342
+          },
+          {
+            "epoch": 50,
+            "train_loss": 3.49923,
+            "val_loss": 3.44118
+          }
+        ]
+      },
+      "classifier": {
+        "out_pkl": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/object_classifier_region59.pkl",
+        "n_regional_samples": 125,
+        "n_global_samples": 0,
+        "f1_regional_holdin": 0.0
+      },
+      "manifest": "/home/arsenii-maiorov/Documents/SUAI/Диплом/AGROSIGNAL/backend/models/region59_manifest.json"
+    }
+  },
+  "summary": {
+    "krasnodar": {
+      "val_loss": 2.93589,
+      "f1_classifier": 1.0,
+      "train_patches": 500,
+      "tiles_fetched": 12
+    },
+    "perm": {
+      "val_loss": 3.43769,
+      "f1_classifier": 0.0,
+      "train_patches": 417,
+      "tiles_fetched": 10
+    }
+  }
+}

@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+
+images/*.tar
+images/*.tar.gz
+images/*.zip
+images/*.7z
+
+runtime/*
+!runtime/.gitkeep
+
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/

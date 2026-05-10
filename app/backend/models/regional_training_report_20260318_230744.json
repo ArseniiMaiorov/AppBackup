@@ -1,0 +1,39 @@
+{
+  "pipeline": "regional_supplement_v1",
+  "generated_at": "2026-03-18T23:07:44.186786Z",
+  "total_elapsed_s": 2262.1,
+  "regions": {
+    "krasnodar": {
+      "region_key": "krasnodar",
+      "code": "23",
+      "name": "Краснодарский край",
+      "n_tiles_defined": 12,
+      "tiles_fetched": 0,
+      "labels_ok": false,
+      "n_complete_pairs": 0
+    },
+    "perm": {
+      "region_key": "perm",
+      "code": "59",
+      "name": "Пермский край",
+      "n_tiles_defined": 10,
+      "tiles_fetched": 0,
+      "labels_ok": false,
+      "n_complete_pairs": 0
+    }
+  },
+  "summary": {
+    "krasnodar": {
+      "val_loss": null,
+      "f1_classifier": null,
+      "train_patches": null,
+      "tiles_fetched": 0
+    },
+    "perm": {
+      "val_loss": null,
+      "f1_classifier": null,
+      "train_patches": null,
+      "tiles_fetched": 0
+    }
+  }
+}
